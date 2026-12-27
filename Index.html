@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perspective Bridge — Tabletop Card Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #efe9dc;
+      --table: #e4dccb;
+      --ink: #18202c;
+      --muted: #556070;
+      --line: rgba(24, 32, 44, 0.14);
+      --pass-red: #dc2626;
+      --pass-red-dark: #991b1b;
+
+      --instructions: #fde68a;
+      --situation: #fef08a;
+      --voice: #7dd3fc;
+      --guardian: #93c5fd;
+      --swap: #bef264;
+      --bridge: #e9d5ff;
+      --pass: #fca5a5;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,255,255,0.65), transparent 45%),
+        radial-gradient(circle at 85% 90%, rgba(24,32,44,0.06), transparent 40%),
+        var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 14px 36px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 920px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 1.45rem;
+      line-height: 1.1;
+    }
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .track {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 720px) {
+      .track { grid-template-columns: repeat(3, 1fr); }
+    }
+    .track-step {
+      background: rgba(255,255,255,0.6);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .track-step.done {
+      background: #dcfce7;
+      color: #14532d;
+      border-color: rgba(20, 83, 45, 0.25);
+    }
+    .track-step.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+      transform: translateY(-1px);
+    }
+
+    .table-stage {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 700px) {
+      .table-stage { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      border-radius: 26px;
+      padding: 24px;
+      min-height: 360px;
+      border: 2px solid rgba(24, 32, 44, 0.16);
+      box-shadow: 0 14px 32px rgba(24, 32, 44, 0.1), 0 5px 0 rgba(24, 32, 44, 0.14);
+      background: var(--instructions);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+      transition: background 0.22s ease, transform 0.2s ease;
+    }
+    .card[data-type="Situation"] { background: var(--situation); }
+    .card[data-type="Voice"] { background: var(--voice); }
+    .card[data-type="Guardian Voice"] { background: var(--guardian); }
+    .card[data-type="Swap"] { background: var(--swap); }
+    .card[data-type="Bridge"] { background: var(--bridge); }
+    .card[data-type="Pass"] { background: var(--pass); }
+
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid rgba(24,32,44,0.14);
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .context-tag {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: rgba(24,32,44,0.75);
+    }
+
+    .prompt {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: clamp(1.35rem, 2.8vw, 2rem);
+      line-height: 1.25;
+      margin: 0;
+    }
+
+    .rules-list {
+      margin: 0;
+      padding-left: 20px;
+      display: grid;
+      gap: 6px;
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+
+    .answer-box {
+      display: grid;
+      gap: 10px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(24,32,44,0.16);
+      border-radius: 18px;
+      padding: 14px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 82px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid rgba(24,32,44,0.22);
+      background: #fff;
+      color: var(--ink);
+      padding: 10px 12px;
+      font: inherit;
+    }
+
+    .bridge-options {
+      display: grid;
+      gap: 8px;
+    }
+    .bridge-option {
+      text-align: left;
+      background: #fff;
+      border: 2px solid rgba(24,32,44,0.18);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .bridge-option.selected {
+      border-color: var(--ink);
+      background: #fef9c3;
+    }
+
+    .eval-result {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid rgba(24,32,44,0.16);
+      font-size: 0.88rem;
+      display: grid;
+      gap: 4px;
+    }
+
+    /* Red PASS button on the right side of the card */
+    .pass-rail {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .pass-side-btn {
+      width: 104px;
+      min-height: 220px;
+      border-radius: 24px;
+      border: 2px solid var(--pass-red-dark);
+      background: linear-gradient(180deg, #ef4444 0%, var(--pass-red) 100%);
+      color: #fff;
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 7px 0 var(--pass-red-dark), 0 14px 24px rgba(153, 27, 27, 0.25);
+      transition: transform 0.1s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .pass-side-btn:hover { filter: brightness(1.04); }
+    .pass-side-btn:active {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 var(--pass-red-dark);
+    }
+    .pass-side-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .pass-sub {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      opacity: 0.92;
+      padding: 0 8px;
+      text-align: center;
+    }
+    @media (max-width: 700px) {
+      .pass-side-btn {
+        width: 100%;
+        min-height: 58px;
+        flex-direction: row;
+      }
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button.btn {
+      border-radius: 14px;
+      border: 1.5px solid var(--ink);
+      background: #fff;
+      color: var(--ink);
+      padding: 11px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+    button.btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+    button.btn.primary {
+      background: var(--ink);
+      color: #fff;
+    }
+    button.btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .summary-card {
+      background: rgba(255,255,255,0.82);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 16px 18px;
+      display: grid;
+      gap: 10px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .summary-item {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="title-group">
+        <h1>Perspective Bridge</h1>
+        <p id="statusPill">Fixed Order: 1 → 6</p>
+      </div>
+      <div class="hud-stats">
+        <span class="pill" id="roundPill">Round 1</span>
+        <span class="pill" id="scorePill">★ Understanding: 0</span>
+        <span class="pill" id="passPill">Passes Left: 4</span>
+        <button class="btn" id="newRoundBtn" type="button">Shuffle New Round</button>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </header>
+
+    <nav class="track" id="track" aria-label="Round order"></nav>
+
+    <main class="table-stage">
+      <section class="card" id="card" data-type="Instructions">
+        <div>
+          <div class="card-top">
+            <span class="badge" id="cardBadge">Step 1 · Instructions</span>
+            <span class="context-tag" id="contextTag">Teen &amp; Guardian Table</span>
+          </div>
+          <div id="cardBody" style="margin-top: 16px;"></div>
+        </div>
+
+        <div class="actions">
+          <div class="action-group" id="cardActionGroup"></div>
+          <button class="btn primary" id="nextBtn" type="button">Next Card →</button>
+        </div>
+      </section>
+
+      <aside class="pass-rail">
+        <button class="pass-side-btn" id="passSideBtn" type="button" title="Pass with no explanation needed">
+          <span>PASS</span>
+          <span class="pass-sub">No explanation</span>
+        </button>
+      </aside>
+    </main>
+
+    <section class="summary-card" id="summarySection">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;">
+        <strong>Round Notes &amp; Bridge Log</strong>
+        <button class="btn" id="copySummaryBtn" type="button">Copy Summary</button>
+      </div>
+      <div class="summary-grid" id="summaryGrid"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const RULES = [
+      "Start with the Situation card so both people share the same scene.",
+      "Teen Voice & Guardian Voice: type an honest 'I' starter and evaluate it.",
+      "Swap: speak from the other person's perspective and evaluate it.",
+      "Bridge: pick one small 1-week agreement tailored to your round.",
+      "Tap the red PASS button anytime—no explanation required."
+    ];
+
+    const SCENARIOS = [
+      {
+        id: "chore",
+        situation: "Dev comes home tired and snaps over a small chore. His parent pauses and wonders why he sounded upset.",
+        voice: "When I'm drained after school, 'I feel ___ when ___' helps me explain without snapping.",
+        guardian: "I noticed you seemed wiped out at the door. I'm trying to support you by ___.",
+        swap: "If I were you coming home exhausted, the hardest part about that chore would be ___.",
+        bridges: [
+          "15-minute quiet reset before any chore talk for 1 week.",
+          "Agree on a 'low-battery' signal so chores shift to tomorrow morning.",
+          "Split the chore into one 3-minute task right now and the rest later."
+        ]
+      },
+      {
+        id: "late",
+        situation: "Tara gets home twenty minutes late after practice. Her mom is waiting near the door looking worried.",
+        voice: "I didn't text right away because ___, and what helps me next time is ___.",
+        guardian: "I worry when I don't hear from you because ___, and what I'm hoping for is ___.",
+        swap: "From your side waiting by the door, what matters most in those 20 minutes is ___.",
+        bridges: [
+          "Send a 1-word ETA text as soon as practice runs over for 1 week.",
+          "Set a 10-minute grace buffer before calling or worrying.",
+          "Check in at 5 PM on practice days to confirm pickup/return plans."
+        ]
+      },
+      {
+        id: "phone",
+        situation: "Aarav is still on his phone late at night. His dad wonders how tired he will be tomorrow.",
+        voice: "I stay on my phone late when ___, and one thing I wish you knew is ___.",
+        guardian: "I get frustrated about late screens when ___, but I know ___.",
+        swap: "If I were you winding down at night, one thing you might be thinking is ___.",
+        bridges: [
+          "Charge phones outside the bedroom 30 minutes before sleep on weekdays.",
+          "Pick one 'wind-down' show or chat and stop after it for 1 week.",
+          "Morning check-in: if sleep stays solid, keep current curfew."
+        ]
+      },
+      {
+        id: "study",
+        situation: "Meera's friends want to skip study time to hang out. Her mom asks what her plan is for the afternoon.",
+        voice: "When my friends invite me out, I feel ___ and it would help if you ___.",
+        guardian: "I notice you're good at ___, and I'm trying to support your study plan by ___.",
+        swap: "From your side balancing friends and school, the tricky part is ___.",
+        bridges: [
+          "Do one 25-minute focus block first, then text friends a clear time.",
+          "Trade one weeknight hangout for a planned weekend block.",
+          "Write a 2-bullet study plan before 4 PM so there's no guessing."
+        ]
+      },
+      {
+        id: "homework",
+        situation: "Rohan hasn't started his homework until tonight. His parent asks if he wants help starting step one.",
+        voice: "I put off starting when ___, and what I really need right now is ___.",
+        guardian: "A time I felt stuck like that was ___, and I want to help without taking over by ___.",
+        swap: "If I were you facing a blank page tonight, the hardest part would be ___.",
+        bridges: [
+          "Pick just 'step one' together in 5 minutes, then work solo.",
+          "Set a daily 6:30 PM 'open the laptop' check-in for 1 week.",
+          "Use a timer for 15 minutes—if still stuck, ask for a specific hint."
+        ]
+      }
+    ];
+
+    const FIXED_STEPS = [
+      { key: "Instructions", label: "1. Rules" },
+      { key: "Situation", label: "2. Situation" },
+      { key: "Voice", label: "3. Teen Voice" },
+      { key: "Guardian Voice", label: "4. Guardian" },
+      { key: "Swap", label: "5. Swap" },
+      { key: "Bridge", label: "6. Bridge" }
+    ];
+
+    const STORAGE_KEY = "perspective_bridge_tabletop_v1";
+
+    function createRoundState(roundNumber = 1, passesLeft = 4, usedIds = []) {
+      const pool = SCENARIOS.filter(s => !usedIds.includes(s.id));
+      const source = pool.length ? pool : SCENARIOS;
+      const scenario = source[Math.floor(Math.random() * source.length)];
+      return {
+        round: roundNumber,
+        stepIndex: 0,
+        passesLeft,
+        isPassCard: false,
+        usedScenarioIds: [...usedIds.slice(-3), scenario.id],
+        scenario,
+        answers: {
+          "Voice": "",
+          "Guardian Voice": "",
+          "Swap": "",
+          "Bridge": ""
+        },
+        evaluations: {
+          "Voice": null,
+          "Guardian Voice": null,
+          "Swap": null,
+          "Bridge": null
+        },
+        selectedBridge: "",
+        totalScore: 0
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createRoundState(1, 4, []);
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.scenario || !Array.isArray(parsed.scenario.bridges)) {
+          return createRoundState(1, 4, []);
+        }
+        return parsed;
+      } catch {
+        return createRoundState(1, 4, []);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function canAdvanceStep() {
+      const step = FIXED_STEPS[state.stepIndex];
+      if (state.isPassCard) return true;
+      if (!["Voice", "Guardian Voice", "Swap", "Bridge"].includes(step.key)) return true;
+      return Boolean(state.evaluations[step.key]);
+    }
+
+    function evaluateText(stepKey, text) {
+      const clean = text.trim();
+      const lower = clean.toLowerCase();
+      const hasI = /\b(i|my|me|we|our)\b/.test(lower);
+      const hasFeelingOrNeed = /(feel|need|worried|tired|stressed|help|want|hope|sorry|appreciate|listen|fair|agree)/.test(lower);
+      const len = clean.length;
+
+      let level = "Heard";
+      let points = 1;
+      let feedback = "Good start—you put your thought on the table.";
+
+      if (len >= 55 && hasI && hasFeelingOrNeed) {
+        level = "Bridge Built";
+        points = 3;
+        feedback = "Clear ownership, specific emotion/need, and room for cooperation.";
+      } else if (len >= 24 && (hasI || hasFeelingOrNeed)) {
+        level = "Connected";
+        points = 2;
+        feedback = "Solid perspective—adding one specific 'what helps next' makes it even stronger.";
+      }
+
+      return { level, points, feedback };
+    }
+
+    function handleEvaluate() {
+      const step = FIXED_STEPS[state.stepIndex];
+      const key = step.key;
+      const ta = document.getElementById("answerInput");
+      const text = (ta ? ta.value : state.answers[key] || "").trim();
+
+      if (key === "Bridge" && !text && state.selectedBridge) {
+        state.answers[key] = state.selectedBridge;
+      } else if (!text) {
+        showToast("Type a response (or pick a Bridge option) first.");
+        return;
+      } else {
+        state.answers[key] = text;
+      }
+
+      const prev = state.evaluations[key];
+      const nextEval = evaluateText(key, state.answers[key]);
+      state.evaluations[key] = nextEval;
+
+      const prevPoints = prev ? prev.points : 0;
+      state.totalScore = Math.max(0, state.totalScore - prevPoints + nextEval.points);
+
+      saveState();
+      render();
+      showToast(`${nextEval.level} (+${nextEval.points})`);
+    }
+
+    function handlePass() {
+      if (state.passesLeft <= 0) {
+        showToast("No PASS tokens left this session.");
+        return;
+      }
+      state.passesLeft -= 1;
+      state.isPassCard = true;
+      state.totalScore += 1;
+      saveState();
+      render();
+      showToast("PASS used — no explanation needed.");
+    }
+
+    function nextCard() {
+      if (!canAdvanceStep()) {
+        showToast("Evaluate your response or tap PASS first.");
+        return;
+      }
+      state.isPassCard = false;
+      if (state.stepIndex < FIXED_STEPS.length - 1) {
+        state.stepIndex += 1;
+      } else {
+        const nextRound = state.round + 1;
+        const carryPasses = Math.min(4, state.passesLeft + 1);
+        const carryScore = state.totalScore;
+        state = createRoundState(nextRound, carryPasses, state.usedScenarioIds);
+        state.totalScore = carryScore;
+        showToast(`Round ${nextRound} started (+1 bonus PASS).`);
+      }
+      saveState();
+      render();
+    }
+
+    function renderTrack() {
+      const track = document.getElementById("track");
+      track.innerHTML = FIXED_STEPS.map((s, idx) => {
+        const cls = idx === state.stepIndex ? "active" : idx < state.stepIndex ? "done" : "";
+        return `<div class="track-step ${cls}">${s.label}</div>`;
+      }).join("");
+    }
+
+    function renderCardBody() {
+      const step = FIXED_STEPS[state.stepIndex];
+      const body = document.getElementById("cardBody");
+      const actions = document.getElementById("cardActionGroup");
+      actions.innerHTML = "";
+
+      if (state.isPassCard) {
+        body.innerHTML = `
+          <p class="prompt">PASS — No explanation required.</p>
+          <p style="margin:8px 0 0; font-weight:600;">Taking space is part of healthy communication. Tap Continue whenever you're ready.</p>
+        `;
+        return;
+      }
+
+      if (step.key === "Instructions") {
+        body.innerHTML = `
+          <p class="prompt">How to Play Perspective Bridge</p>
+          <ol class="rules-list">${RULES.map(r => `<li>${escapeHtml(r)}</li>`).join("")}</ol>
+        `;
+        return;
+      }
+
+      if (step.key === "Situation") {
+        body.innerHTML = `<p class="prompt">${escapeHtml(state.scenario.situation)}</p>`;
+        return;
+      }
+
+      const starterMap = {
+        "Voice": state.scenario.voice,
+        "Guardian Voice": state.scenario.guardian,
+        "Swap": state.scenario.swap,
+        "Bridge": "Choose one tailored 1-week Bridge below (or customize it) and evaluate:"
+      };
+
+      const currentAnswer = state.answers[step.key] || "";
+      const currentEval = state.evaluations[step.key];
+
+      const bridgeHtml = step.key === "Bridge"
+        ? `<div class="bridge-options">${
+            state.scenario.bridges.map(opt => {
+              const active = state.selectedBridge === opt ? "selected" : "";
+              return `<button type="button" class="bridge-option ${active}" data-bridge="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`;
+            }).join("")
+          }</div>`
+        : "";
+
+      const evalHtml = currentEval
+        ? `<div class="eval-result">
+            <strong>Understanding: ${escapeHtml(currentEval.level)} (+${currentEval.points})</strong>
+            <span>${escapeHtml(currentEval.feedback)}</span>
+          </div>`
+        : "";
+
+      body.innerHTML = `
+        <p class="prompt">${escapeHtml(starterMap[step.key])}</p>
+        <div class="answer-box" style="margin-top:14px;">
+          ${bridgeHtml}
+          <textarea id="answerInput" placeholder="Type your response here...">${escapeHtml(currentAnswer)}</textarea>
+          ${evalHtml}
+        </div>
+      `;
+
+      body.querySelectorAll("[data-bridge]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute("data-bridge") || "";
+          state.selectedBridge = val;
+          state.answers["Bridge"] = val;
+          const ta = document.getElementById("answerInput");
+          if (ta) ta.value = val;
+          saveState();
+          render();
+        });
+      });
+
+      const evalBtn = document.createElement("button");
+      evalBtn.type = "button";
+      evalBtn.className = "btn";
+      evalBtn.textContent = currentEval ? "Re-Evaluate" : "Evaluate Response";
+      evalBtn.addEventListener("click", handleEvaluate);
+      actions.appendChild(evalBtn);
+    }
+
+    function renderSummary() {
+      const grid = document.getElementById("summaryGrid");
+      const keys = ["Voice", "Guardian Voice", "Swap", "Bridge"];
+      grid.innerHTML = keys.map(k => {
+        const ans = state.answers[k];
+        const ev = state.evaluations[k];
+        return `
+          <div class="summary-item">
+            <strong>${escapeHtml(k)}</strong>
+            <div style="color:var(--muted); margin-top:4px;">${ans ? escapeHtml(ans) : "Not answered yet"}</div>
+            ${ev ? `<div style="margin-top:4px; font-weight:700;">★ ${escapeHtml(ev.level)} (+${ev.points})</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function render() {
+      const step = FIXED_STEPS[state.stepIndex];
+      const activeType = state.isPassCard ? "Pass" : step.key;
+      const unlocked = canAdvanceStep();
+
+      const card = document.getElementById("card");
+      card.dataset.type = activeType;
+
+      document.getElementById("cardBadge").textContent = state.isPassCard
+        ? "PASS Card"
+        : `${step.label} · ${step.key}`;
+      document.getElementById("contextTag").textContent = `Scenario: ${state.scenario.id}`;
+
+      document.getElementById("roundPill").textContent = `Round ${state.round}`;
+      document.getElementById("scorePill").textContent = `★ Understanding: ${state.totalScore}`;
+      document.getElementById("passPill").textContent = `Passes Left: ${state.passesLeft}`;
+
+      const nextBtn = document.getElementById("nextBtn");
+      nextBtn.disabled = !unlocked;
+      nextBtn.textContent = state.isPassCard
+        ? `Continue to ${FIXED_STEPS[Math.min(state.stepIndex + 1, FIXED_STEPS.length - 1)].label} →`
+        : state.stepIndex === FIXED_STEPS.length - 1
+          ? "Finish Round →"
+          : "Next Card →";
+
+      document.getElementById("statusPill").textContent = unlocked
+        ? "Fixed Order: 1 → 6"
+        : "Evaluate response or tap PASS to continue";
+
+      document.getElementById("passSideBtn").disabled = state.passesLeft <= 0;
+
+      renderTrack();
+      renderCardBody();
+      renderSummary();
+    }
+
+    document.getElementById("passSideBtn").addEventListener("click", handlePass);
+    document.getElementById("nextBtn").addEventListener("click", nextCard);
+
+    document.getElementById("newRoundBtn").addEventListener("click", () => {
+      state = createRoundState(state.round + 1, state.passesLeft, state.usedScenarioIds);
+      saveState();
+      render();
+      showToast("Shuffled a new scenario.");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state = createRoundState(1, 4, []);
+      saveState();
+      render();
+      showToast("Game reset.");
+    });
+
+    document.getElementById("copySummaryBtn").addEventListener("click", async () => {
+      const lines = [
+        `Perspective Bridge — Round ${state.round} (Score: ${state.totalScore})`,
+        `Situation: ${state.scenario.situation}`,
+        ...["Voice", "Guardian Voice", "Swap", "Bridge"].map(k => {
+          const ev = state.evaluations[k];
+          return `- ${k}: ${state.answers[k] || "(skipped)"} ${ev ? `[${ev.level} +${ev.points}]` : ""}`;
+        })
+      ];
+      const text = lines.join("\n");
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("Summary copied!");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Summary copied!");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      if (e.key === "ArrowRight" || e.key === "Enter") {
+        e.preventDefault();
+        if (canAdvanceStep()) {
+          nextCard();
+        } else {
+          showToast("Evaluate your response or tap PASS first.");
+        }
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
